@@ -36,6 +36,7 @@ class SandboxRunner:
         target_users: int | None = None,
         repository_patches: dict[str, dict[str, str]] | None = None,
         repository_commits: dict[str, str] | None = None,
+        validation_yaml: str | None = None,
     ) -> SandboxResult:
         """Clone and smoke-test an existing repository.
 
@@ -49,9 +50,12 @@ class SandboxRunner:
             return self._run_repository_via_http(
                 repository_url, branch, commit_sha, patch_diff, chaos_mode, deployment_profile, request_id,
                 target_users, repository_patches, repository_commits,
+                validation_yaml,
             )
         if repository_patches or repository_commits:
             raise RuntimeError('Multi-repository patches require the external Sandbox HTTP service.')
+        if validation_yaml:
+            raise RuntimeError("validation_yaml requires the external sandbox service")
         if not self.settings.local_sandbox_enabled:
             # layer-1 기능이 layer-2 샌박으로 이관됐다. 로컬 Docker 경로는 기본 비활성화이며
             # SANDBOX_BASE_URL 없이 조용히 로컬로 떨어지지 않게 명시적으로 막는다.
@@ -74,6 +78,7 @@ class SandboxRunner:
         target_users: int | None = None,
         repository_patches: dict[str, dict[str, str]] | None = None,
         repository_commits: dict[str, str] | None = None,
+        validation_yaml: str | None = None,
     ) -> SandboxResult:
         started_at = time.monotonic()
         endpoint = _join_url(self.settings.sandbox_base_url or "", self.settings.sandbox_repository_path)
@@ -118,6 +123,8 @@ class SandboxRunner:
             SANDBOX_MIN_DEADLINE_SECONDS,
             int(self.settings.sandbox_http_timeout_seconds) - SANDBOX_RESPONSE_MARGIN_SECONDS,
         )
+        if validation_yaml:
+            payload["validationYaml"] = validation_yaml
         request = Request(
             endpoint,
             data=json.dumps(payload).encode("utf-8"),

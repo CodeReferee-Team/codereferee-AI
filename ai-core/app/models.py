@@ -24,6 +24,7 @@ class RepositoryValidationRequest(BaseModel):
     deployment_profile: str | None = None
     # 요청자가 예상하는 동시 사용자 수. 부하 결과를 Fail로 올릴 수 있는 유일한 기준이다.
     target_users: int | None = Field(default=None, ge=1, le=500)
+    validation_yaml: str | None = Field(default=None, max_length=65536)
     max_retries: int | None = Field(default=None, ge=0, le=10)
 
 
@@ -59,6 +60,13 @@ class SandboxResult(BaseModel):
     observation_status: str | None = None
     # 인프라 오류로 끝났을 때 샌드박스가 밝힌 멈춘 곳 (deploy | smoke | scenario:<chaosMode>).
     stopped_at: str | None = None
+
+    @property
+    def configuration_candidates(self) -> list[dict[str, Any]]:
+        candidates = self.sandbox_report.get("configuration_candidates", [])
+        if not isinstance(candidates, list):
+            return []
+        return [candidate for candidate in candidates if isinstance(candidate, dict)]
 
     @property
     def sandbox_summary(self) -> str:
@@ -214,6 +222,7 @@ class AgentState(BaseModel):
     chaos_mode: str | None = None
     deployment_profile: str | None = None
     target_users: int | None = None
+    validation_yaml: str | None = None
     resolved_commit_sha: str | None = None
     validation_plan: dict[str, Any] = Field(default_factory=dict)
     preflight_report: RepositoryPreflightReport | None = None
@@ -250,6 +259,7 @@ class RepositoryValidationResponse(BaseModel):
     refiner_report: dict[str, Any]
     metrics: dict[str, Any]
     sre_metrics: SREMetrics = Field(default_factory=SREMetrics)
+    configuration_candidates: list[dict[str, Any]] = Field(default_factory=list)
     events: list[str]
     report_pdf_path: str | None = None
 

@@ -48,6 +48,7 @@ def create_validation_state(request: RepositoryValidationRequest, job_id: str | 
         chaos_mode=request.chaos_mode,
         deployment_profile=request.deployment_profile,
         target_users=request.target_users,
+        validation_yaml=request.validation_yaml,
         status=JobStatus.queued,
     )
 
@@ -159,6 +160,8 @@ def to_response(state: AgentState, request_id: str | None = None) -> RepositoryV
         refiner_report=state.refiner_report,
         metrics=state.metrics,
         sre_metrics=state.sre_metrics,
+        configuration_candidates=(state.execution_result.configuration_candidates
+                                  if state.execution_result else []),
         events=state.events,
         report_pdf_path=state.report_pdf_path,
     )
@@ -174,6 +177,7 @@ def _queue_payload(state: AgentState) -> dict[str, str | int | None]:
         "chaosMode": state.chaos_mode,
         "deploymentProfile": state.deployment_profile,
         "targetUsers": state.target_users,
+        "validationYaml": state.validation_yaml,
         "submittedAt": None,
     }
 
@@ -187,6 +191,7 @@ def _state_from_queue_payload(payload: dict) -> AgentState:
         chaos_mode = payload.get("chaosMode")
         deployment_profile = payload.get("deploymentProfile")
         target_users = payload.get("targetUsers")
+        validation_yaml = payload.get("validationYaml")
         request_id = payload.get("taskId")
         source = "server"
     elif payload.get("type") == REPOSITORY_VALIDATION_TASK:
@@ -197,6 +202,7 @@ def _state_from_queue_payload(payload: dict) -> AgentState:
         chaos_mode = payload.get("chaos_mode")
         deployment_profile = payload.get("deployment_profile")
         target_users = payload.get("target_users")
+        validation_yaml = payload.get("validation_yaml")
         request_id = payload.get("request_id") or payload.get("job_id")
         source = "ai"
     else:
@@ -213,6 +219,7 @@ def _state_from_queue_payload(payload: dict) -> AgentState:
         chaos_mode=chaos_mode,
         deployment_profile=deployment_profile,
         target_users=target_users,
+        validation_yaml=validation_yaml,
     )
     state = create_validation_state(request, job_id=job_id)
     if submitted_at := payload.get("submittedAt"):
@@ -338,6 +345,8 @@ def _sandbox_contract_options(state: AgentState) -> dict[str, str | int]:
         options["deployment_profile"] = state.deployment_profile
     if state.target_users:
         options["target_users"] = state.target_users
+    if state.validation_yaml:
+        options["validation_yaml"] = state.validation_yaml
     # requestId is the cross-service correlation key.  It must accompany
     # ordinary validations as well as profile-driven Chaos runs.
     if state.request_id:
