@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from app.agents import source_context
 from app.agents.nodes import critic_node, judge_node, planner_node, refiner_node
+from app.events import result_event
 from app.models import AgentState, JobStatus, RepositoryPreflightReport, SandboxResult
 from app.repository.preflight import _normalize_github_url
 from app.storage.sqlite_store import SQLiteJobStore, SQLitePatchStore
@@ -121,7 +122,7 @@ class RepositoryValidationTests(unittest.TestCase):
                     "branch": "main",
                     "commitSha": None,
                     "chaosMode": "litmus_pod_delete",
-                    "deploymentProfile": "quickbyte-demo",
+                    "validationYaml": "version: 1\nservice:\n  port: 8080\n",
                 }
 
             def publish(self, event):
@@ -143,8 +144,8 @@ class RepositoryValidationTests(unittest.TestCase):
             branch="main",
             commit_sha=None,
             chaos_mode="litmus_pod_delete",
-            deployment_profile="quickbyte-demo",
             request_id="job-chaos",
+            validation_yaml="version: 1\nservice:\n  port: 8080\n",
         )
 
     def test_process_next_repository_validation_dequeues_and_runs_preflight_failure(self) -> None:
@@ -278,6 +279,39 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertEqual(response.commit_sha, "a" * 40)
         self.assertEqual(response.metrics["exit_code"], 0)
         self.assertEqual(response.sre_metrics.sli.availability_percent, 100.0)
+
+    def test_to_response_exposes_configuration_candidates(self) -> None:
+        candidates = [{"service": "server", "ports": [8080], "selectable": True}]
+        state = AgentState(
+            job_id="target-required",
+            repository_url="https://github.com/example/project.git",
+            status=JobStatus.failed,
+            execution_result=SandboxResult(
+                exit_code=89,
+                sandbox_report={
+                    "configuration_required": True,
+                    "configuration_candidates": candidates,
+                },
+            ),
+        )
+
+        response = to_response(state)
+
+        self.assertEqual(response.configuration_candidates, candidates)
+
+    def test_result_event_exposes_configuration_candidates(self) -> None:
+        candidates = [{"service": "server", "ports": [8080], "selectable": True}]
+        state = AgentState(
+            job_id="target-required",
+            repository_url="https://github.com/example/project.git",
+            status=JobStatus.failed,
+            execution_result=SandboxResult(
+                exit_code=89,
+                sandbox_report={"configuration_candidates": candidates},
+            ),
+        )
+
+        self.assertEqual(result_event(state)["configuration_candidates"], candidates)
 
     def test_sqlite_patch_store_records_validation_and_patch_suggestion(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

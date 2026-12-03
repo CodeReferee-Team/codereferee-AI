@@ -160,6 +160,8 @@ def to_response(state: AgentState, request_id: str | None = None) -> RepositoryV
         refiner_report=state.refiner_report,
         metrics=state.metrics,
         sre_metrics=state.sre_metrics,
+        configuration_candidates=(state.execution_result.configuration_candidates
+                                  if state.execution_result else []),
         events=state.events,
         report_pdf_path=state.report_pdf_path,
     )
@@ -190,6 +192,7 @@ def _state_from_queue_payload(payload: dict) -> AgentState:
         deployment_profile = payload.get("deploymentProfile")
         validation_yaml = payload.get('validationYaml')
         target_users = payload.get("targetUsers")
+        validation_yaml = payload.get("validationYaml")
         request_id = payload.get("taskId")
         source = "server"
     elif payload.get("type") == REPOSITORY_VALIDATION_TASK:
@@ -201,6 +204,7 @@ def _state_from_queue_payload(payload: dict) -> AgentState:
         deployment_profile = payload.get("deployment_profile")
         validation_yaml = payload.get('validation_yaml')
         target_users = payload.get("target_users")
+        validation_yaml = payload.get("validation_yaml")
         request_id = payload.get("request_id") or payload.get("job_id")
         source = "ai"
     else:
@@ -349,6 +353,8 @@ def _sandbox_contract_options(state: AgentState) -> dict[str, str | int]:
         options['validation_yaml'] = state.validation_yaml
     if state.target_users:
         options["target_users"] = state.target_users
+    if state.validation_yaml:
+        options["validation_yaml"] = state.validation_yaml
     # requestId is the cross-service correlation key.  It must accompany
     # ordinary validations as well as profile-driven Chaos runs.
     if state.request_id:

@@ -65,6 +65,13 @@ class SandboxResult(BaseModel):
     stopped_at: str | None = None
 
     @property
+    def configuration_candidates(self) -> list[dict[str, Any]]:
+        candidates = self.sandbox_report.get("configuration_candidates", [])
+        if not isinstance(candidates, list):
+            return []
+        return [candidate for candidate in candidates if isinstance(candidate, dict)]
+
+    @property
     def sandbox_summary(self) -> str:
         """구조화 결과의 한 줄 요약.
 
@@ -257,6 +264,7 @@ class RepositoryValidationResponse(BaseModel):
     refiner_report: dict[str, Any]
     metrics: dict[str, Any]
     sre_metrics: SREMetrics = Field(default_factory=SREMetrics)
+    configuration_candidates: list[dict[str, Any]] = Field(default_factory=list)
     events: list[str]
     report_pdf_path: str | None = None
 

@@ -63,6 +63,8 @@ def result_event(state: AgentState) -> dict[str, Any]:
         "validation_plan": state.validation_plan,
         "preflight_report": state.preflight_report.model_dump() if state.preflight_report else {},
         "execution_result": state.execution_result.model_dump() if state.execution_result else {},
+        "configuration_candidates": (state.execution_result.configuration_candidates
+                                     if state.execution_result else []),
         "judge_report": state.judge_report,
         "critic_feedback": state.critic_feedback,
         "refiner_report": state.refiner_report,
