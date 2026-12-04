@@ -106,3 +106,15 @@ jobs:
           echo "codereferee-ai:sha-${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
           echo "codereferee-ai:${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      tag: sha-${{ github.sha }}
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
