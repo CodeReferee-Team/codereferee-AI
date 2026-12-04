@@ -1,14 +1,15 @@
 name: Deploy AI
 
-# ②AI 인스턴스에 배포한다. Actions 탭에서 Run workflow 를 눌러야 돈다.
-#
-# push 에 걸지 않는 이유: 발표 기간에는 머지가 곧바로 운영에 반영되는 것보다
-# 사람이 시점을 고르는 쪽이 낫다. 자동으로 돌릴 때가 되면 트리거만 바꾸면 된다.
-#
-# 하는 일은 ci.yml 이 ECR 에 올려둔 이미지를 인스턴스가 받아가게 하는 것뿐이다.
-# 실제 작업은 codereferee-infra 의 instances/ai/deploy.sh 가 한다. 그 스크립트가
-# infra 레포를 먼저 동기화하므로 prometheus.yml 과 Grafana 설정도 같이 반영된다.
+# CI가 main 이미지 게시 후 해당 SHA를 전달한다. 수동 배포와 롤백도 지원한다.
 on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      AWS_ROLE_ARN:
+        required: true
   workflow_dispatch:
     inputs:
       tag:
